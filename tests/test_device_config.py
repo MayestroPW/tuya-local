@@ -1091,9 +1091,7 @@ def test_indexed_mapping_scale(mocker):
 def test_unindexed_json_unchanged(mocker):
     device = mocker.MagicMock()
     device.get_property.return_value = "[1,2,3]"
-    cfg = TuyaDpsConfig(
-        mocker.MagicMock(), {"id": 1, "name": "test", "type": "json"}
-    )
+    cfg = TuyaDpsConfig(mocker.MagicMock(), {"id": 1, "name": "test", "type": "json"})
     assert cfg.get_value(device) == "[1,2,3]"
     assert cfg.decoded_value(device) == "[1,2,3]"
 
