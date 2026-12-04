@@ -1,0 +1,168 @@
+name: SEM8500 maintenance
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      upstream_tag:
+        description: "Optional upstream stable tag (empty = latest release)"
+        required: false
+        type: string
+  push:
+    branches:
+      - automation/sem8500-maintenance
+    paths:
+      - ".github/workflows/sem8500-maintenance.yml"
+      - ".sem8500/**"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: sem8500-maintenance
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PATCH_BASE: 0318e2d07fabefc5727ddb9066162f6496a17ed6
+      PATCH_HEAD: 198c10523859d98b1178b04643ba6568163b2b7c
+      PROFILE: .sem8500/voltcraft_sem8500.yaml
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Select a stable upstream release
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_TAG: ${{ inputs.upstream_tag }}
+          EVENT: ${{ github.event_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="$REQUESTED_TAG"
+          if [[ -z "$tag" ]]; then
+            tag="$(gh api repos/make-all/tuya-local/releases/latest --jq .tag_name)"
+          fi
+          if [[ ! "$tag" =~ ^[0-9]{4}\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Unexpected upstream version: $tag"
+            exit 1
+          fi
+          # Refuse drafts and prereleases even for manually selected tags.
+          gh api "repos/make-all/tuya-local/releases/tags/$tag" \
+            --jq '(.draft == false and .prerelease == false)' | grep -qx true
+          profile_sha="$(git hash-object "$PROFILE")"
+          artifact="sem8500-$tag-${PATCH_HEAD:0:12}-${profile_sha:0:12}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "artifact=$artifact" >> "$GITHUB_OUTPUT"
+          echo "profile_sha=$profile_sha" >> "$GITHUB_OUTPUT"
+          # Manual runs always rebuild. Scheduled runs skip an existing,
+          # non-expired artifact for the same upstream tag and patch.
+          skip=false
+          if [[ "$EVENT" == schedule ]]; then
+            count="$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/artifacts" \
+              -f name="$artifact" --jq '[.artifacts[] | select(.expired == false)] | length')"
+            if [[ "$count" -gt 0 ]]; then
+              skip=true
+            fi
+          fi
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+          printf '### SEM8500 maintenance\n\nUpstream tag: `%s`\n\nExisting artifact: %s\n' \
+            "$tag" "$skip" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Apply the reviewed patch to the released source
+        if: steps.version.outputs.skip != 'true'
+        id: source
+        env:
+          UPSTREAM_TAG: ${{ steps.version.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp "$PROFILE" "$RUNNER_TEMP/voltcraft_sem8500.yaml"
+          git fetch --no-tags origin refs/heads/feature/indexed-dps
+          git cat-file -e "$PATCH_HEAD^{commit}"
+          git merge-base --is-ancestor "$PATCH_BASE" "$PATCH_HEAD"
+          git diff --binary "$PATCH_BASE" "$PATCH_HEAD" -- \
+            custom_components/tuya_local/helpers/device_config.py \
+            custom_components/tuya_local/devices/device_config_schema.json \
+            custom_components/tuya_local/devices/README.md \
+            tests/test_device_config.py > "$RUNNER_TEMP/indexed-dps.patch"
+          test -s "$RUNNER_TEMP/indexed-dps.patch"
+          git fetch --no-tags https://github.com/make-all/tuya-local.git "refs/tags/$UPSTREAM_TAG"
+          git switch --detach FETCH_HEAD
+          echo "upstream_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if [[ -e custom_components/tuya_local/devices/voltcraft_sem8500.yaml || \
+                -e custom_components/tuya_local/devices/voltcraft_sem8500_powerstrip.yaml ]] || \
+                git grep -q 'klhjfn4bozdqes4u' -- custom_components/tuya_local/devices; then
+            echo "::error::Upstream already contains SEM8500 support. Review before continuing."
+            exit 1
+          fi
+          # A conflict is a hard failure, never a partial or forced patch.
+          git apply --3way --index "$RUNNER_TEMP/indexed-dps.patch"
+          cp "$RUNNER_TEMP/voltcraft_sem8500.yaml" \
+            custom_components/tuya_local/devices/voltcraft_sem8500.yaml
+          git add custom_components/tuya_local/devices/voltcraft_sem8500.yaml
+          git diff --cached --check
+
+      - uses: actions/setup-python@v7
+        if: steps.version.outputs.skip != 'true'
+        with:
+          python-version: "3.14"
+
+      - uses: astral-sh/setup-uv@v10.3.3
+        if: steps.version.outputs.skip != 'true'
+
+      - name: Install system dependencies
+        if: steps.version.outputs.skip != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libturbojpeg0
+
+      - name: Run full tests and lint
+        if: steps.version.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          uv run pytest --junit-xml="$RUNNER_TEMP/sem8500-tests.xml"
+          uv run ruff check .
+          uv run ruff check --select I .
+          uv run ruff format --check .
+          uv run yamllint custom_components/tuya_local/devices
+
+      - name: Package tested files and complete integration
+        if: steps.version.outputs.skip != 'true'
+        env:
+          UPSTREAM_TAG: ${{ steps.version.outputs.tag }}
+          UPSTREAM_SHA: ${{ steps.source.outputs.upstream_sha }}
+          PROFILE_SHA: ${{ steps.version.outputs.profile_sha }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/sem8500-release"
+          mkdir -p "$out"
+          git -c user.name="SEM8500 CI" -c user.email="ci@users.noreply.github.com" \
+            commit -m "SEM8500 compatibility patch for $UPSTREAM_TAG"
+          git archive --format=zip --output="$out/tuya-local-patched.zip" \
+            HEAD custom_components/tuya_local hacs.json LICENSE.md
+          git archive --format=zip --output="$out/SEM8500-patch.zip" HEAD \
+            custom_components/tuya_local/helpers/device_config.py \
+            custom_components/tuya_local/devices/voltcraft_sem8500.yaml
+          printf 'Upstream tag: %s\nUpstream commit: %s\nParser patch: %s\nProfile blob: %s\n' \
+            "$UPSTREAM_TAG" "$UPSTREAM_SHA" "$PATCH_HEAD" "$PROFILE_SHA" > "$out/build-info.txt"
+          cp "$RUNNER_TEMP/sem8500-tests.xml" "$out/"
+          (cd "$out" && sha256sum *.zip > SHA256SUMS)
+          printf '\nFull tests and lint passed. Both ZIPs are available as workflow artifacts.\n' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload tested packages
+        if: steps.version.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.version.outputs.artifact }}
+          path: ${{ runner.temp }}/sem8500-release/
+          if-no-files-found: error
+          retention-days: 90
