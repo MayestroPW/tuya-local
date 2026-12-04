@@ -124,6 +124,11 @@
                                     "pattern": "^[a-z0-9_]+$",
                                     "description": "Name of the DP."
                                 },
+                                "index": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "description": "Zero-based index into a string or JSON array DP."
+                                },
                                 "optional": {
                                     "type": "boolean",
                                     "description": "true if the DP is optional and may not be present in every full poll from the device. Default is false, which should not be specified explicitly to avoid clutter."
