@@ -1119,9 +1119,7 @@ def test_indexed_string_pending_write(mocker):
     assert last.get_value(device) == "Slave"
     pending = first.get_values_to_set(device, "Neutral")
     assert pending == {"116": "03222220"}
-    assert last.get_values_to_set(device, "Master", pending) == {
-        "116": "03222221"
-    }
+    assert last.get_values_to_set(device, "Master", pending) == {"116": "03222221"}
 
 
 def test_indexed_json_pending_write(mocker):
