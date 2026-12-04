@@ -289,6 +289,20 @@ For base64 and hex types, this specifies how to decode the binary data (after he
 This is a container field, the contents of which should be a list consisting of `name`, `bytes` and `range` fields. `range` is as described above. `bytes` is the number of bytes for the field, which can be `1`, `2`, or `4`. `name` is a name for the field, which will have special handling depending on
 the device type.
 
+### `index`
+
+*Optional.*
+
+Zero-based position in a `string` or JSON-encoded array (`json`) DP. For a
+string, this selects one character; for a JSON array, it selects one scalar
+value. Mapping rules and scaling apply to the selected value, not the entire
+container. Without `index`, the existing DP behavior is unchanged.
+
+When writing an indexed DP, the current container must be available. The
+selected element is replaced while preserving all other elements. String
+replacements must be exactly one character. Do not combine `index` with
+binary `mask` or `format` fields.
+
 ### `mask`
 
 *Optional.*

@@ -2,6 +2,7 @@
 Config parser for Tuya Local devices.
 """
 
+import json
 import logging
 from base64 import b64decode, b64encode
 from collections.abc import Sequence
@@ -431,6 +432,42 @@ class TuyaDpsConfig:
         return self._config["name"]
 
     @property
+    def index(self):
+        """Zero-based position in a string or JSON array DP."""
+        return self._config.get("index")
+
+    def _indexed_sequence(self, raw):
+        """Return the indexed container, or None if it cannot be used."""
+        index = self.index
+        if type(index) is not int or index < 0:
+            return None
+        if self.rawtype == "json" and isinstance(raw, str):
+            try:
+                raw = json.loads(raw)
+            except ValueError:
+                return None
+            if not isinstance(raw, list):
+                return None
+        elif self.rawtype != "string" or not isinstance(raw, str):
+            return None
+        if index >= len(raw):
+            return None
+        return raw
+
+    def _raw_value(self, device):
+        """Return the raw DP or its indexed element before mapping."""
+        raw = device.get_property(self.id)
+        if self.index is None:
+            return raw
+        sequence = self._indexed_sequence(raw)
+        if sequence is None:
+            return None
+        value = sequence[self.index]
+        if isinstance(value, (list, dict)):
+            return None
+        return value
+
+    @property
     def optional(self):
         return self._config.get("optional", False)
 
@@ -485,6 +522,12 @@ class TuyaDpsConfig:
 
     def get_value(self, device):
         """Return the value of the dps from the given device."""
+        if self.index is not None:
+            value = self._raw_value(device)
+            if value is None:
+                return None
+            return self._map_from_dps(value, device)
+
         mask = self.mask
         # Get raw value directly avoiding accidental scaling by decoded_value()
         raw_from_device = device.get_property(self.id)
@@ -513,6 +556,8 @@ class TuyaDpsConfig:
             return self._map_from_dps(raw_from_device, device)
 
     def decoded_value(self, device):
+        if self.index is not None:
+            return self.get_value(device)
         v = self._map_from_dps(device.get_property(self.id), device)
         return self.decode_value(v, device)
 
@@ -662,7 +707,7 @@ class TuyaDpsConfig:
     def range(self, device, scaled=True):
         """Return the range for this dps if configured."""
         scale = self.scale(device) if scaled else 1
-        mapping = self._find_map_for_dps(device.get_property(self.id), device)
+        mapping = self._find_map_for_dps(self._raw_value(device), device)
         r = self._config.get("range")
         if mapping:
             r = mapping.get("range", r)
@@ -682,7 +727,7 @@ class TuyaDpsConfig:
 
     def scale(self, device):
         scale = 1
-        mapping = self._find_map_for_dps(device.get_property(self.id), device)
+        mapping = self._find_map_for_dps(self._raw_value(device), device)
         if mapping:
             scale = mapping.get("scale", 1)
             cond = self._active_condition(mapping, device)
@@ -706,7 +751,7 @@ class TuyaDpsConfig:
     def step(self, device, scaled=True):
         step = 1
         scale = self.scale(device) if scaled else 1
-        mapping = self._find_map_for_dps(device.get_property(self.id), device)
+        mapping = self._find_map_for_dps(self._raw_value(device), device)
         if mapping:
             step = mapping.get("step", 1)
 
@@ -917,7 +962,7 @@ class TuyaDpsConfig:
                     # the dp to match, or it already matches
                     if (c_dp and c_dp.id != self.id and not c_dp.readonly) or (
                         _equal_or_in(
-                            device.get_property(c_dp.id),
+                            c_dp._raw_value(device),
                             c.get("dps_val"),
                         )
                     ):
@@ -943,7 +988,7 @@ class TuyaDpsConfig:
                 else (
                     c_dps.get_value(device)
                     if c_dps.rawtype == "base64" or c_dps.rawtype == "hex"
-                    else device.get_property(c_dps.id)
+                    else c_dps._raw_value(device)
                 )
             )
             for cond in conditions:
@@ -996,7 +1041,7 @@ class TuyaDpsConfig:
         #     config. This variant covers the same values on each dp, and
         #     the redirect should be followed first (typically conditional
         #     on the dps_val being None).
-        current_value = device.get_property(self.id)
+        current_value = self._raw_value(device)
         current_mapping = self._find_map_for_dps(current_value, device)
         mapping = self._find_map_for_value(value, device)
         # Case 2 above: there is no value specific mapping, but based on
@@ -1158,11 +1203,33 @@ class TuyaDpsConfig:
                 result = (current_value & ~mask) | (mask & int(result * mask_scale))
                 result = self.encode_value(result.to_bytes(length, endianness))
 
+        if self.index is not None:
+            raw = pending_map.get(self.id, device.get_property(self.id))
+            sequence = self._indexed_sequence(raw)
+            if sequence is None:
+                raise ValueError(f"Cannot update index {self.index} of {self.name}")
+
+            if self.rawtype == "string":
+                replacement = str(result)
+                if len(replacement) != 1:
+                    raise ValueError("Indexed string replacement must be one character")
+                result = (
+                    sequence[: self.index] + replacement + sequence[self.index + 1 :]
+                )
+            else:
+                if isinstance(result, (list, dict)):
+                    raise ValueError("Indexed JSON replacement must be a scalar")
+                # Preserve integers when reversing a numeric scale.
+                if type(sequence[self.index]) is int and isinstance(result, float):
+                    result = round(result)
+                sequence[self.index] = result
+                result = json.dumps(sequence, separators=(",", ":"), allow_nan=False)
+
         dps_map[self.id] = self._correct_type(result)
         return dps_map
 
     def icon_rule(self, device):
-        mapping = self._find_map_for_dps(device.get_property(self.id), device)
+        mapping = self._find_map_for_dps(self._raw_value(device), device)
         icon = None
         priority = 100
         if mapping:

@@ -121,6 +121,7 @@ DP_SCHEMA = vol.Schema(
         vol.Optional("icon_priority"): int,
         vol.Optional("mapping"): [MAPPING_SCHEMA],
         vol.Optional("format"): [FORMAT_SCHEMA],
+        vol.Optional("index"): vol.All(int, vol.Range(min=0)),
         vol.Optional("mask"): str,
         vol.Optional("endianness"): vol.In(["little"]),
         vol.Optional("mask_signed"): True,
@@ -1032,3 +1033,138 @@ def test_writing_target_range(mocker):
     mock_device = mocker.MagicMock()
     cfg = TuyaDpsConfig(mock_entity, mock_config)
     assert cfg.get_values_to_set(mock_device, 100) == {"1": 16}
+
+
+@pytest.mark.parametrize(
+    ("raw", "index", "expected"),
+    [
+        ("[2153,9579,0,0,0,145]", 0, 2.153),
+        ("[2153,9579,0,0,0,145]", 5, 0.145),
+        ("[56038,129894,0,0,0,0]", 1, 129.894),
+        ("[337,672,0,0,0,0]", 2, 0),
+        ("[337,672,0,0,0,0]", 6, None),
+        ("[337,672,0,0,0,0]", -1, None),
+        ("[337,672,0,0,0,0]", True, None),
+        ("invalid", 0, None),
+        ("[]", 0, None),
+        ('"123"', 0, None),
+        ('{"0": 10}', 0, None),
+        ("[null]", 0, None),
+        ("[[1,2]]", 0, None),
+        (None, 0, None),
+    ],
+)
+def test_indexed_json_read(mocker, raw, index, expected):
+    device = mocker.MagicMock()
+    device.get_property.return_value = raw
+    cfg = TuyaDpsConfig(
+        mocker.MagicMock(),
+        {
+            "id": 105,
+            "name": "sensor",
+            "type": "json",
+            "index": index,
+            "mapping": [{"scale": 1000}],
+        },
+    )
+    assert cfg.get_value(device) == expected
+    assert cfg.decoded_value(device) == expected
+
+
+def test_indexed_mapping_scale(mocker):
+    device = mocker.MagicMock()
+    device.get_property.return_value = "[100,200]"
+    cfg = TuyaDpsConfig(
+        mocker.MagicMock(),
+        {
+            "id": 1,
+            "name": "test",
+            "type": "json",
+            "index": 1,
+            "mapping": [{"dps_val": 200, "scale": 10}, {"scale": 100}],
+        },
+    )
+    assert cfg.scale(device) == 10
+    assert cfg.get_value(device) == 20
+
+
+def test_unindexed_json_unchanged(mocker):
+    device = mocker.MagicMock()
+    device.get_property.return_value = "[1,2,3]"
+    cfg = TuyaDpsConfig(mocker.MagicMock(), {"id": 1, "name": "test", "type": "json"})
+    assert cfg.get_value(device) == "[1,2,3]"
+    assert cfg.decoded_value(device) == "[1,2,3]"
+
+
+def test_indexed_string_pending_write(mocker):
+    device = mocker.MagicMock()
+    device.get_property.return_value = "03122220"
+    entity = mocker.MagicMock()
+    config = {
+        "id": 116,
+        "name": "option",
+        "type": "string",
+        "index": 2,
+        "mapping": [
+            {"dps_val": "0", "value": "Slave"},
+            {"dps_val": "1", "value": "Master"},
+            {"dps_val": "2", "value": "Neutral"},
+        ],
+    }
+    first = TuyaDpsConfig(entity, config)
+    last = TuyaDpsConfig(entity, {**config, "index": 7})
+    assert first.get_value(device) == "Master"
+    assert last.get_value(device) == "Slave"
+    pending = first.get_values_to_set(device, "Neutral")
+    assert pending == {"116": "03222220"}
+    assert last.get_values_to_set(device, "Master", pending) == {"116": "03222221"}
+
+
+def test_indexed_json_pending_write(mocker):
+    device = mocker.MagicMock()
+    device.get_property.return_value = "[1000,2000,3000]"
+    config = {
+        "id": 1,
+        "name": "value",
+        "type": "json",
+        "index": 0,
+        "mapping": [{"scale": 1000}],
+    }
+    entity = mocker.MagicMock()
+    first = TuyaDpsConfig(entity, config)
+    last = TuyaDpsConfig(entity, {**config, "index": 2})
+    pending = first.get_values_to_set(device, 1.5)
+    assert pending == {"1": "[1500,2000,3000]"}
+    assert last.get_values_to_set(device, 4, pending) == {"1": "[1500,2000,4000]"}
+
+
+@pytest.mark.parametrize("raw", [None, "", "invalid", "[]", '{"a": 1}'])
+def test_invalid_indexed_json_write(mocker, raw):
+    device = mocker.MagicMock()
+    device.get_property.return_value = raw
+    cfg = TuyaDpsConfig(
+        mocker.MagicMock(),
+        {"id": 1, "name": "value", "type": "json", "index": 0},
+    )
+    with pytest.raises(ValueError):
+        cfg.get_values_to_set(device, 1)
+
+
+def test_invalid_indexed_string_write(mocker):
+    device = mocker.MagicMock()
+    device.get_property.return_value = "01222222"
+    cfg = TuyaDpsConfig(
+        mocker.MagicMock(),
+        {"id": 116, "name": "option", "type": "string", "index": 0},
+    )
+    with pytest.raises(ValueError):
+        cfg.get_values_to_set(device, "10")
+
+
+def test_readonly_indexed_dp(mocker):
+    device = mocker.MagicMock()
+    cfg = TuyaDpsConfig(
+        mocker.MagicMock(),
+        {"id": 105, "name": "sensor", "type": "json", "index": 0, "readonly": True},
+    )
+    assert cfg.get_values_to_set(device, 1) == {}
