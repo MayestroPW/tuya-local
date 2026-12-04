@@ -1214,9 +1214,7 @@ class TuyaDpsConfig:
                 if len(replacement) != 1:
                     raise ValueError("Indexed string replacement must be one character")
                 result = (
-                    sequence[: self.index]
-                    + replacement
-                    + sequence[self.index + 1 :]
+                    sequence[: self.index] + replacement + sequence[self.index + 1 :]
                 )
             else:
                 if isinstance(result, (list, dict)):
