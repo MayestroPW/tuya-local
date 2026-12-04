@@ -1,0 +1,560 @@
+name: Voltcraft SEM8500
+products:
+  - id: klhjfn4bozdqes4u
+    manufacturer: Voltcraft
+    model: SEM8500
+entities:
+  - entity: switch
+    name: Socket 1
+    dps:
+      - id: 1
+        name: switch
+        type: boolean
+  - entity: switch
+    name: Socket 2
+    dps:
+      - id: 2
+        name: switch
+        type: boolean
+  - entity: switch
+    name: Socket 3
+    dps:
+      - id: 3
+        name: switch
+        type: boolean
+  - entity: switch
+    name: Socket 4
+    dps:
+      - id: 4
+        name: switch
+        type: boolean
+  - entity: switch
+    name: Socket 5
+    dps:
+      - id: 5
+        name: switch
+        type: boolean
+  - entity: switch
+    name: Socket 6
+    dps:
+      - id: 6
+        name: switch
+        type: boolean
+  - entity: time
+    name: Timer 1
+    category: config
+    dps:
+      - id: 9
+        name: second
+        type: integer
+        range:
+          min: 0
+          max: 86400
+  - entity: time
+    name: Timer 2
+    category: config
+    dps:
+      - id: 10
+        name: second
+        type: integer
+        range:
+          min: 0
+          max: 86400
+  - entity: time
+    name: Timer 3
+    category: config
+    dps:
+      - id: 11
+        name: second
+        type: integer
+        range:
+          min: 0
+          max: 86400
+  - entity: time
+    name: Timer 4
+    category: config
+    dps:
+      - id: 12
+        name: second
+        type: integer
+        range:
+          min: 0
+          max: 86400
+  - entity: time
+    name: Timer 5
+    category: config
+    dps:
+      - id: 13
+        name: second
+        type: integer
+        range:
+          min: 0
+          max: 86400
+  - entity: time
+    name: Timer 6
+    category: config
+    dps:
+      - id: 14
+        name: second
+        type: integer
+        range:
+          min: 0
+          max: 86400
+  - entity: sensor
+    name: Voltage
+    class: voltage
+    dps:
+      - id: 20
+        name: sensor
+        type: integer
+        readonly: true
+        unit: V
+        class: measurement
+        precision: 1
+        mapping:
+          - scale: 10
+  - entity: sensor
+    name: Socket 1 Energy
+    class: energy
+    dps:
+      - id: 105
+        name: sensor
+        type: json
+        index: 0
+        readonly: true
+        force: true
+        unit: kWh
+        class: total_increasing
+        precision: 3
+        mapping:
+          - scale: 1000
+  - entity: sensor
+    name: Socket 1 Current
+    class: current
+    dps:
+      - id: 112
+        name: sensor
+        type: json
+        index: 0
+        readonly: true
+        force: true
+        unit: A
+        class: measurement
+        precision: 3
+        mapping:
+          - scale: 1000
+  - entity: sensor
+    name: Socket 1 Power
+    class: power
+    dps:
+      - id: 114
+        name: sensor
+        type: json
+        index: 0
+        readonly: true
+        force: true
+        unit: W
+        class: measurement
+        precision: 3
+        mapping:
+          - scale: 1000
+  - entity: sensor
+    name: Socket 2 Energy
+    class: energy
+    dps:
+      - id: 105
+        name: sensor
+        type: json
+        index: 1
+        readonly: true
+        force: true
+        unit: kWh
+        class: total_increasing
+        precision: 3
+        mapping:
+          - scale: 1000
+  - entity: sensor
+    name: Socket 2 Current
+    class: current
+    dps:
+      - id: 112
+        name: sensor
+        type: json
+        index: 1
+        readonly: true
+        force: true
+        unit: A
+        class: measurement
+        precision: 3
+        mapping:
+          - scale: 1000
+  - entity: sensor
+    name: Socket 2 Power
+    class: power
+    dps:
+      - id: 114
+        name: sensor
+        type: json
+        index: 1
+        readonly: true
+        force: true
+        unit: W
+        class: measurement
+        precision: 3
+        mapping:
+          - scale: 1000
+  - entity: sensor
+    name: Socket 3 Energy
+    class: energy
+    dps:
+      - id: 105
+        name: sensor
+        type: json
+        index: 2
+        readonly: true
+        force: true
+        unit: kWh
+        class: total_increasing
+        precision: 3
+        mapping:
+          - scale: 1000
+  - entity: sensor
+    name: Socket 3 Current
+    class: current
+    dps:
+      - id: 112
+        name: sensor
+        type: json
+        index: 2
+        readonly: true
+        force: true
+        unit: A
+        class: measurement
+        precision: 3
+        mapping:
+          - scale: 1000
+  - entity: sensor
+    name: Socket 3 Power
+    class: power
+    dps:
+      - id: 114
+        name: sensor
+        type: json
+        index: 2
+        readonly: true
+        force: true
+        unit: W
+        class: measurement
+        precision: 3
+        mapping:
+          - scale: 1000
+  - entity: sensor
+    name: Socket 4 Energy
+    class: energy
+    dps:
+      - id: 105
+        name: sensor
+        type: json
+        index: 3
+        readonly: true
+        force: true
+        unit: kWh
+        class: total_increasing
+        precision: 3
+        mapping:
+          - scale: 1000
+  - entity: sensor
+    name: Socket 4 Current
+    class: current
+    dps:
+      - id: 112
+        name: sensor
+        type: json
+        index: 3
+        readonly: true
+        force: true
+        unit: A
+        class: measurement
+        precision: 3
+        mapping:
+          - scale: 1000
+  - entity: sensor
+    name: Socket 4 Power
+    class: power
+    dps:
+      - id: 114
+        name: sensor
+        type: json
+        index: 3
+        readonly: true
+        force: true
+        unit: W
+        class: measurement
+        precision: 3
+        mapping:
+          - scale: 1000
+  - entity: sensor
+    name: Socket 5 Energy
+    class: energy
+    dps:
+      - id: 105
+        name: sensor
+        type: json
+        index: 4
+        readonly: true
+        force: true
+        unit: kWh
+        class: total_increasing
+        precision: 3
+        mapping:
+          - scale: 1000
+  - entity: sensor
+    name: Socket 5 Current
+    class: current
+    dps:
+      - id: 112
+        name: sensor
+        type: json
+        index: 4
+        readonly: true
+        force: true
+        unit: A
+        class: measurement
+        precision: 3
+        mapping:
+          - scale: 1000
+  - entity: sensor
+    name: Socket 5 Power
+    class: power
+    dps:
+      - id: 114
+        name: sensor
+        type: json
+        index: 4
+        readonly: true
+        force: true
+        unit: W
+        class: measurement
+        precision: 3
+        mapping:
+          - scale: 1000
+  - entity: sensor
+    name: Socket 6 Energy
+    class: energy
+    dps:
+      - id: 105
+        name: sensor
+        type: json
+        index: 5
+        readonly: true
+        force: true
+        unit: kWh
+        class: total_increasing
+        precision: 3
+        mapping:
+          - scale: 1000
+  - entity: sensor
+    name: Socket 6 Current
+    class: current
+    dps:
+      - id: 112
+        name: sensor
+        type: json
+        index: 5
+        readonly: true
+        force: true
+        unit: A
+        class: measurement
+        precision: 3
+        mapping:
+          - scale: 1000
+  - entity: sensor
+    name: Socket 6 Power
+    class: power
+    dps:
+      - id: 114
+        name: sensor
+        type: json
+        index: 5
+        readonly: true
+        force: true
+        unit: W
+        class: measurement
+        precision: 3
+        mapping:
+          - scale: 1000
+  - entity: select
+    name: Power-on behavior
+    category: config
+    dps:
+      - id: 38
+        name: option
+        type: string
+        mapping:
+          - dps_val: "off"
+            value: "Off"
+          - dps_val: "on"
+            value: "On"
+          - dps_val: "memory"
+            value: Previous state
+  - entity: number
+    name: Power meter range
+    category: config
+    mode: box
+    class: power
+    dps:
+      - id: 101
+        name: value
+        type: integer
+        unit: W
+        range:
+          min: 0
+          max: 3680
+  - entity: number
+    name: Over-power protection
+    category: config
+    mode: box
+    class: power
+    dps:
+      - id: 102
+        name: value
+        type: integer
+        unit: W
+        range:
+          min: 0
+          max: 3680
+  - entity: number
+    name: Tariff
+    category: config
+    mode: box
+    dps:
+      - id: 115
+        name: value
+        type: integer
+        unit: "EUR/kWh"
+        range:
+          min: 0
+          max: 10000
+        precision: 2
+        mapping:
+          - scale: 100
+  - entity: switch
+    name: RoleSetting
+    category: config
+    dps:
+      - id: 116
+        name: switch
+        type: string
+        index: 0
+        mapping:
+          - dps_val: "0"
+            value: false
+          - dps_val: "1"
+            value: true
+  - entity: select
+    name: Role threshold
+    category: config
+    dps:
+      - id: 116
+        name: option
+        type: string
+        index: 1
+        mapping:
+          - dps_val: "0"
+            value: "Low (2 W)"
+          - dps_val: "1"
+            value: "Medium (5 W)"
+          - dps_val: "2"
+            value: "High (10 W)"
+          - dps_val: "3"
+            value: "Peak (35 W)"
+  - entity: select
+    name: Socket 1 Role
+    category: config
+    dps:
+      - id: 116
+        name: option
+        type: string
+        index: 2
+        mapping:
+          - dps_val: "0"
+            value: Slave
+          - dps_val: "1"
+            value: Master
+          - dps_val: "2"
+            value: Neutral
+  - entity: select
+    name: Socket 2 Role
+    category: config
+    dps:
+      - id: 116
+        name: option
+        type: string
+        index: 3
+        mapping:
+          - dps_val: "0"
+            value: Slave
+          - dps_val: "1"
+            value: Master
+          - dps_val: "2"
+            value: Neutral
+  - entity: select
+    name: Socket 3 Role
+    category: config
+    dps:
+      - id: 116
+        name: option
+        type: string
+        index: 4
+        mapping:
+          - dps_val: "0"
+            value: Slave
+          - dps_val: "1"
+            value: Master
+          - dps_val: "2"
+            value: Neutral
+  - entity: select
+    name: Socket 4 Role
+    category: config
+    dps:
+      - id: 116
+        name: option
+        type: string
+        index: 5
+        mapping:
+          - dps_val: "0"
+            value: Slave
+          - dps_val: "1"
+            value: Master
+          - dps_val: "2"
+            value: Neutral
+  - entity: select
+    name: Socket 5 Role
+    category: config
+    dps:
+      - id: 116
+        name: option
+        type: string
+        index: 6
+        mapping:
+          - dps_val: "0"
+            value: Slave
+          - dps_val: "1"
+            value: Master
+          - dps_val: "2"
+            value: Neutral
+  - entity: select
+    name: Socket 6 Role
+    category: config
+    dps:
+      - id: 116
+        name: option
+        type: string
+        index: 7
+        mapping:
+          - dps_val: "0"
+            value: Slave
+          - dps_val: "1"
+            value: Master
+          - dps_val: "2"
+            value: Neutral
